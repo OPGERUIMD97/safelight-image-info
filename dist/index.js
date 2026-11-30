@@ -337,6 +337,7 @@ export function activate(api) {
     id: "safelight-image-info.panel",
     title: "Image Information",
     component: ImageInfoPanel,
+    modules: ["library", "develop"],
     defaultDock: { module: "library", direction: "right", order: 80, width: 300 },
   });
 }

@@ -29,6 +29,10 @@ OPGERUIMD97/safelight-image-info
 
 The panel starts on the right in Library. Drag it where you want it.
 
+## Changelog
+
+- **1.1.4**: Panel limited to the Library and Develop modules (`modules` field in `registerPanel`).
+
 ## License
 
 MIT
