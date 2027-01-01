@@ -6,6 +6,23 @@ export function activate(api) {
   const React = api.react;
   const { useState, useEffect } = React;
 
+  let i18n = null;
+  try { i18n = api.i18n || null; } catch { i18n = null; }
+  const fill = (message, vars) => message.replace(/\{([A-Za-z0-9_]+)\}/g, (all, key) => (
+    vars && vars[key] !== undefined ? String(vars[key]) : all
+  ));
+  const tr = i18n && typeof i18n.t === "function" ? i18n.t : fill;
+  // A separate key where one English word needs two translations.
+  const trAs = (key, english) => {
+    const out = tr(key);
+    return out === key ? english : out;
+  };
+  const dateLocale = () => {
+    const code = i18n && typeof i18n.language === "function" ? String(i18n.language() || "") : "";
+    const base = code.split("-")[0].toLowerCase();
+    return base === "fr" || base === "de" ? base : "en-GB";
+  };
+
   const ink = "var(--color-text-primary)";
   const muted = "var(--color-text-muted)";
   const accent = "var(--color-accent)";
@@ -59,7 +76,7 @@ export function activate(api) {
       padding: "3px 0",
       borderBottom: `1px solid ${line}`,
     },
-    label: { color: muted, flexShrink: 0 },
+    label: { color: muted, flexShrink: 0, maxWidth: "60%" },
     value: {
       textAlign: "right",
       fontVariantNumeric: "tabular-nums",
@@ -72,7 +89,7 @@ export function activate(api) {
   function Row({ label, value, accent: emphasize }) {
     if (blank(value)) return null;
     return React.createElement("div", { style: S.row },
-      React.createElement("span", { style: S.label }, label),
+      React.createElement("span", { style: S.label }, tr(label)),
       React.createElement("span", {
         style: { ...S.value, color: emphasize ? accent : ink },
       }, value),
@@ -87,7 +104,7 @@ export function activate(api) {
         onClick: () => setOpen((current) => !current),
       },
         React.createElement("span", { style: { fontSize: 9 } }, open ? "▾" : "▸"),
-        title,
+        tr(title),
       ),
       open ? React.createElement("div", null, children) : null,
     );
@@ -101,7 +118,9 @@ export function activate(api) {
       180: ["Landscape", "Rotated 180°"],
       270: ["Portrait right", "Rotated 270°"],
     };
-    const [title, detail] = labels[rot];
+    const [name, note] = labels[rot];
+    const title = name === "Landscape" ? trAs("Landscape (orientation)", name) : tr(name);
+    const detail = tr(note);
     return React.createElement("div", {
       style: {
         background: card,
@@ -165,7 +184,7 @@ export function activate(api) {
     if (blank(value)) return null;
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return null;
-    return date.toLocaleString("en-GB", {
+    return date.toLocaleString(dateLocale(), {
       day: "2-digit",
       month: "2-digit",
       year: "numeric",
@@ -177,8 +196,8 @@ export function activate(api) {
   function formatBytes(value) {
     const bytes = Number(value);
     if (!Number.isFinite(bytes) || bytes <= 0) return null;
-    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-    return `${Math.round(bytes / 1024)} KB`;
+    if (bytes >= 1024 * 1024) return tr("{size} MB", { size: (bytes / 1024 / 1024).toFixed(1) });
+    return tr("{size} KB", { size: Math.round(bytes / 1024) });
   }
 
   function textOf(exif, keys) {
@@ -207,12 +226,18 @@ export function activate(api) {
     if (blank(value)) return null;
     if (typeof value === "number" || /^\d+$/.test(String(value))) {
       const index = Number(value);
-      return names[index] || String(value);
+      return names[index] ? tr(names[index]) : String(value);
     }
-    return String(value);
+    return tr(String(value));
+  }
+
+  function termOf(exif, keys) {
+    const value = textOf(exif, keys);
+    return value == null ? null : tr(value);
   }
 
   function ImageInfoPanel() {
+    if (i18n && typeof i18n.useT === "function") i18n.useT();
     const [photo, setPhoto] = useState(null);
 
     useEffect(() => {
@@ -232,7 +257,7 @@ export function activate(api) {
 
     if (!photo) {
       return React.createElement("div", { style: { ...S.container, ...S.empty } },
-        "No photo selected");
+        tr("No photo selected"));
     }
 
     const exif = photo.exif || {};
@@ -247,7 +272,7 @@ export function activate(api) {
       ? focal35
       : (crop !== 1 && Number.isFinite(focal) && focal > 0 ? Math.round(focal * crop) : null);
     const focalText = Number.isFinite(focal) && focal > 0
-      ? (equivalent && equivalent !== focal ? `${focal} mm (${equivalent} mm equiv.)` : `${focal} mm`)
+      ? (equivalent && equivalent !== focal ? tr("{focal} mm ({equivalent} mm equiv.)", { focal, equivalent }) : `${focal} mm`)
       : null;
     const aperture = blank(exif.aperture) ? null : `f/${exif.aperture}`;
     const shutter = textOf(exif, ["shutterSpeed"]) || formatShutter(exif.shutter);
@@ -282,7 +307,7 @@ export function activate(api) {
         React.createElement(Row, { label: "Aperture", value: aperture, accent: true }),
         React.createElement(Row, { label: "ISO", value: iso, accent: true }),
         React.createElement(Row, { label: "Exposure comp.", value: formatEv(exif.exposureCompensation) }),
-        React.createElement(Row, { label: "Metering", value: textOf(exif, ["meteringMode", "MeteringMode"]) }),
+        React.createElement(Row, { label: "Metering", value: termOf(exif, ["meteringMode", "MeteringMode"]) }),
         React.createElement(Row, {
           label: "Program",
           value: named(exif.exposureProgram, {
@@ -297,9 +322,9 @@ export function activate(api) {
             8: "Landscape",
           }),
         }),
-        React.createElement(Row, { label: "Flash", value: textOf(exif, ["flash", "Flash"]) }),
-        React.createElement(Row, { label: "White balance", value: textOf(exif, ["whiteBalance"]) }),
-        React.createElement(Row, { label: "Exposure mode", value: textOf(exif, ["exposureMode"]) }),
+        React.createElement(Row, { label: "Flash", value: termOf(exif, ["flash", "Flash"]) }),
+        React.createElement(Row, { label: "White balance", value: termOf(exif, ["whiteBalance"]) }),
+        React.createElement(Row, { label: "Exposure mode", value: termOf(exif, ["exposureMode"]) }),
       ),
 
       React.createElement(Section, { title: "Lens" },

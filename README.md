@@ -31,6 +31,7 @@ The panel starts on the right in Library. Drag it where you want it.
 
 ## Changelog
 
+- **1.2.0**: The panel follows the Safelight language in French and German. English stays the source language, and older Safelight keeps showing English.
 - **1.1.4**: Panel limited to the Library and Develop modules (`modules` field in `registerPanel`).
 
 ## License
